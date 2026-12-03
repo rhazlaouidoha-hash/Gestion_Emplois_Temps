@@ -1,6 +1,7 @@
 from utilisateur import Utilisateur
 from disponibilite import Disponibilite
 from reservation import Reservation
+from vérification_conflits.recherche_salles import proposer_salle_adaptee
 
 
 
@@ -41,22 +42,24 @@ class Enseignant(Utilisateur):
         return d
 
 
-    def rechercher_salles_libres(self, liste_salles, liste_seances, jour, heure_debut, heure_fin):
-         salles_libres = []
+    def rechercher_salles_libres(
+        self,
+        liste_salles,
+        liste_seances,
+        jour,
+        heure_debut,
+        heure_fin,
+        nombre_etudiants
+    ):
+        return proposer_salle_adaptee(
+            jour,
+            heure_debut,
+            heure_fin,
+            nombre_etudiants,
+            liste_salles,
+            liste_seances
+        )
 
-         for salle in liste_salles:
-            libre = True
-
-            for s in liste_seances:
-                if s.salle == salle.numero and s.jour == jour:
-                    if heure_debut < s.heure_fin and heure_fin > s.heure_debut:
-                        libre = False
-                        break
-
-            if libre:
-                salles_libres.append(salle)
-
-         return salles_libres
 
     def demander_reservation(self, liste_reservations, salle, jour, heure_debut, heure_fin):
 

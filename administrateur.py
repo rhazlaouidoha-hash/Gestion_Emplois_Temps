@@ -14,7 +14,7 @@ class Administrateur(Utilisateur):
         self.liste_utilisateurs = []
         self.liste_salles = []
         self.liste_matieres = []
-        self.liste_reservations = []
+        self.liste_reservations = [];
         self.liste_emploi_du_temps = []
 
     
