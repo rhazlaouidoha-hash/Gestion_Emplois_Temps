@@ -1,118 +1,97 @@
+"""Génération automatique simple des emplois du temps."""
 
-import verification_conflits as vc
-from vérification_conflits.recherche_salles import proposer_salle_adaptee
+from .recherche_salles import proposer_salle_adaptee
+from .verification_conflits import detecter_conflits
+from .verification_disponibilites import verifier_disponibilite_enseignant
 
 
 def generer_creneaux():
-    return [
-        ("09:00", "10:30"),
-        ("10:45", "12:15"),
-        ("12:30", "14:00"),
-        ("14:15", "15:45"),
-        ("16:00", "17:30")
-    ]
+    return [("09:00", "10:30"), ("10:45", "12:15"),
+            ("14:00", "15:30"), ("15:45", "17:15")]
 
 
 def trier_seances(liste_seances):
-    return sorted(
-        liste_seances,
-        key=lambda s: len(s.equipements_requis),
-        reverse=True
-    )
+    # Les séances avec le plus d'équipements demandés sont traitées en premier.
+    return sorted(liste_seances,
+                  key=lambda seance: len(getattr(seance, "equipements_requis", [])),
+                  reverse=True)
 
 
-def chercher_salle_pour_seance(
-    seance, jour, debut, fin,
-    liste_salles, emploi_du_temps
-):
-    return proposer_salle_adaptee(
-        jour,
-        debut,
-        fin,
-        seance.nombre_etudiants,
-        liste_salles,
-        emploi_du_temps,
-        seance.equipements_requis
-    )
+def chercher_salle_pour_seance(seance, jour, debut, fin,
+                                liste_salles, emploi_du_temps,
+                                nombre_etudiants=None, equipements_requis=None):
+    if nombre_etudiants is None:
+        nombre_etudiants = getattr(seance, "nombre_etudiants", 0)
+    if equipements_requis is None:
+        equipements_requis = getattr(seance, "equipements_requis", [])
+    return proposer_salle_adaptee(jour, debut, fin, nombre_etudiants,
+                                  liste_salles, emploi_du_temps,
+                                  equipements_requis)
 
 
-def generer_emploi_du_temps(liste_salles, liste_seances):
+def generer_emploi_du_temps(liste_salles, liste_seances,
+                            disponibilites=None,
+                            nombre_etudiants_par_groupe=None,
+                            equipements_par_matiere=None):
+    """Placer les séances sans modifier les classes du projet.
 
+    Les deux dictionnaires optionnels permettent de fournir les effectifs et
+    équipements, car la classe Seance d'origine ne contient pas ces attributs.
+    """
     jours = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi"]
-
-    creneaux = generer_creneaux()
-
-    liste_triee = trier_seances(liste_seances)
+    disponibilites = disponibilites or []
+    nombre_etudiants_par_groupe = nombre_etudiants_par_groupe or {}
+    equipements_par_matiere = equipements_par_matiere or {}
 
     emploi_du_temps = []
     seances_non_programmees = []
 
-    # Parcourir les séances
-    for seance in liste_triee:
-
+    for seance in trier_seances(liste_seances):
         affectee = False
+        effectif = nombre_etudiants_par_groupe.get(
+            seance.groupe, getattr(seance, "nombre_etudiants", 0)
+        )
+        equipements = equipements_par_matiere.get(
+            seance.matiere, getattr(seance, "equipements_requis", [])
+        )
 
-        # Parcourir les jours
         for jour in jours:
-
-            for debut, fin in creneaux:
-
-                # Chercher les salles adaptées
+            if affectee:
+                break
+            for debut, fin in generer_creneaux():
                 salles = chercher_salle_pour_seance(
-                    seance,
-                    jour,
-                    debut,
-                    fin,
-                    liste_salles,
-                    emploi_du_temps
+                    seance, jour, debut, fin, liste_salles, emploi_du_temps,
+                    effectif, equipements
                 )
+                for salle in salles:
+                    # Garder les anciennes valeurs au cas où le créneau est refusé.
+                    anciennes_valeurs = (seance.jour, seance.heure_debut,
+                                         seance.heure_fin, seance.salle)
+                    seance.jour, seance.heure_debut = jour, debut
+                    seance.heure_fin, seance.salle = fin, salle.numero
 
-                # Trier les salles selon leur capacité
-                salles_triees = sorted(
-                    salles,
-                    key=lambda s: s.capacite
-                )
-
-                # Tester chaque salle
-                for salle in salles_triees:
-
-                    # Sauvegarder les anciennes valeurs
-                    ancien_jour = getattr(seance, "jour", None)
-                    ancien_debut = getattr(seance, "heure_debut", None)
-                    ancienne_fin = getattr(seance, "heure_fin", None)
-                    ancienne_salle = getattr(seance, "salle", None)
-
-                    # Affectation provisoire
-                    seance.jour = jour
-                    seance.heure_debut = debut
-                    seance.heure_fin = fin
-                    seance.salle = salle.numero
-
-                    # Vérifier les conflits
-                    resultat, messages = vc.detecter_conflits(
-                        seance,
-                        emploi_du_temps
+                    sans_conflit, messages = detecter_conflits(seance, emploi_du_temps)
+                    disponible, message_dispo = verifier_disponibilite_enseignant(
+                        seance, disponibilites
+                    )
+                    capacite_ok = salle.capacite >= effectif
+                    equipements_ok = all(
+                        nom in [getattr(e, "nom", e) for e in salle.equipements]
+                        for nom in equipements
                     )
 
-                    if resultat:
+                    if sans_conflit and disponible and capacite_ok and equipements_ok:
                         emploi_du_temps.append(seance)
                         affectee = True
                         break
 
-                    # Restaurer les anciennes valeurs si conflit
-                    seance.jour = ancien_jour
-                    seance.heure_debut = ancien_debut
-                    seance.heure_fin = ancienne_fin
-                    seance.salle = ancienne_salle
+                    (seance.jour, seance.heure_debut,
+                     seance.heure_fin, seance.salle) = anciennes_valeurs
 
                 if affectee:
                     break
 
-            if affectee:
-                break
-
         if not affectee:
             seances_non_programmees.append(seance)
-            print("Séance non programmée :", seance)
 
     return emploi_du_temps, seances_non_programmees

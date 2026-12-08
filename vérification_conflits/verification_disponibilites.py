@@ -1,38 +1,24 @@
-def se_chevauchent(debut1, fin1, debut2, fin2):
-    return debut1 < fin2 and debut2 < fin1
-     
+"""Vérification des indisponibilités déclarées."""
+
+from .recherche_salles import se_chevauchent
+
+
 def verifier_disponibilite_enseignant(nouvelle_seance, disponibilites):
-
     for dispo in disponibilites:
+        # Une indisponibilité ne concerne que l'enseignant qui l'a déclarée.
+        if getattr(dispo, "enseignant", None) != nouvelle_seance.enseignant:
+            continue
+        if getattr(dispo, "jour", None) != nouvelle_seance.jour:
+            continue
+        # Dans le projet, disponible=False signifie que l'enseignant est indisponible.
+        if not bool(getattr(dispo, "disponible", True)):
+            if se_chevauchent(nouvelle_seance.heure_debut,
+                              nouvelle_seance.heure_fin,
+                              dispo.heure_debut, dispo.heure_fin):
+                return False, "L'enseignant est indisponible pendant ce créneau."
+    return True, "L'enseignant est disponible."
 
-        if nouvelle_seance.jour == dispo.jour:
-
-            if se_chevauchent(
-                nouvelle_seance.heure_debut,
-                nouvelle_seance.heure_fin,
-                dispo.heure_debut,
-                dispo.heure_fin
-            ):
-
-                return False, "L’enseignant a signalé son indisponibilité pendant cette période. Veuillez sélectionner un créneau compatible avec ses disponibilités."
-
-    return True, "L'enseignant est disponible pour ce créneau horaire."
 
 def verifier_disponibilite_salle(nouvelle_seance, liste_seances):
-
-    for seance in liste_seances:
-
-        if (nouvelle_seance.salle == seance.salle
-            and nouvelle_seance.jour == seance.jour):
-
-            if se_chevauchent(
-                nouvelle_seance.heure_debut,
-                nouvelle_seance.heure_fin,
-                seance.heure_debut,
-                seance.heure_fin
-            ):
-
-                return False, "La salle sélectionnée n'est pas disponible pour ce créneau horaire. Veuillez choisir une autre salle ou un autre créneau."
-
-    return True, "La salle sélectionnée est disponible pour ce créneau horaire."    
-
+    from .verification_conflits import verifier_conflit_salle
+    return verifier_conflit_salle(nouvelle_seance, liste_seances)

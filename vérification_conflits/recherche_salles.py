@@ -1,53 +1,74 @@
+"""Recherche des salles libres et adaptées."""
+
+
+def _minutes(heure):
+    """Transformer HH:MM en minutes pour comparer correctement les horaires."""
+    try:
+        heures, minutes = str(heure).split(":")
+        heures, minutes = int(heures), int(minutes)
+        if not (0 <= heures <= 23 and 0 <= minutes <= 59):
+            raise ValueError
+        return heures * 60 + minutes
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("Heure invalide. Utilisez le format HH:MM, par exemple 09:30.")
+
+
 def se_chevauchent(debut1, fin1, debut2, fin2):
-    return debut1 < fin2 and debut2 < fin1
+    """Retourner True si deux créneaux se croisent."""
+    d1, f1 = _minutes(debut1), _minutes(fin1)
+    d2, f2 = _minutes(debut2), _minutes(fin2)
+    if d1 >= f1 or d2 >= f2:
+        raise ValueError("L'heure de début doit être avant l'heure de fin.")
+    return d1 < f2 and d2 < f1
 
 
-def rechercher_salles_libres(   jour,
-    heure_debut,
-    heure_fin,
-    liste_salles,
-    liste_seances):
-    salles_occupe=[]
+def _numero_salle(salle):
+    return getattr(salle, "numero", salle)
+
+
+def _equipements_salle(salle):
+    """Accepter une liste de noms ou une liste d'objets Equipement."""
+    resultat = []
+    for equipement in getattr(salle, "equipements", []):
+        resultat.append(getattr(equipement, "nom", equipement))
+    return resultat
+
+
+def rechercher_salles_libres(jour, heure_debut, heure_fin, liste_salles, liste_seances):
+    salles_occupees = set()
     for seance in liste_seances:
-       if seance.jour==jour and se_chevauchent(seance.heure_debut,seance.heure_fin ,heure_debut, heure_fin ):
-          salles_occupe.append(seance.salle)
-    salle_libres=[]
-    for salle in liste_salles :
-        if salle not in salles_occupe :
-           salle_libres.append(salle)
+        if (getattr(seance, "jour", None) == jour
+                and getattr(seance, "salle", None) is not None
+                and getattr(seance, "heure_debut", None)
+                and getattr(seance, "heure_fin", None)):
+            if se_chevauchent(heure_debut, heure_fin,
+                              seance.heure_debut, seance.heure_fin):
+                salles_occupees.add(_numero_salle(seance.salle))
 
-    return salle_libres
+    return [salle for salle in liste_salles
+            if _numero_salle(salle) not in salles_occupees]
 
 
-def filtrer_salles_par_capacite(salle_libres, nombre_etudiants):
-    for salle_libre in salle_libres.copy() :
-      if salle_libre.capacite < nombre_etudiants:
-         salle_libres.remove(salle_libre)
-    return salle_libres
+def filtrer_salles_par_capacite(salles_libres, nombre_etudiants):
+    return [salle for salle in salles_libres
+            if getattr(salle, "capacite", 0) >= nombre_etudiants]
 
-def filtrer_salles_par_equipements(salle_libres, equipements_requis):
-    for salle_libre in salle_libres.copy() :
-        for equipement_requis in equipements_requis:
-           if equipement_requis not in salle_libre.equipement :
-              salle_libres.remove(salle_libre)
-              
-    return salle_libres  
 
-def proposer_salle_adaptee(
-    jour,
-    heure_debut,
-    heure_fin,
-    nombre_etudiants,
-    liste_salles,
-    liste_seances ,
-    equipements_requis=None
-):
-    salle_libres= rechercher_salles_libres(jour,heure_debut,heure_fin,liste_salles,liste_seances)
-    salle_libres=filtrer_salles_par_capacite(salle_libres,nombre_etudiants)  
- # On applique le filtre seulement si des équipements sont demandés
-    if equipements_requis:
-        salles_libres = filtrer_salles_par_equipements(
-            salles_libres, equipements_requis
-        )
+def filtrer_salles_par_equipements(salles_libres, equipements_requis):
+    resultat = []
+    for salle in salles_libres:
+        noms = _equipements_salle(salle)
+        if all(nom in noms for nom in (equipements_requis or [])):
+            resultat.append(salle)
+    return resultat
 
-    return salles_libres
+
+def proposer_salle_adaptee(jour, heure_debut, heure_fin, nombre_etudiants,
+                           liste_salles, liste_seances, equipements_requis=None):
+    salles = rechercher_salles_libres(
+        jour, heure_debut, heure_fin, liste_salles, liste_seances
+    )
+    salles = filtrer_salles_par_capacite(salles, nombre_etudiants)
+    salles = filtrer_salles_par_equipements(salles, equipements_requis or [])
+    # La salle avec la plus petite capacité suffisante est proposée en premier.
+    return sorted(salles, key=lambda salle: salle.capacite)
