@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titre %}Indisponibilités{% endblock %}
+{% block contenu %}
+<h1>Indisponibilités</h1>
+<div class="colonnes">
+  <section class="carte">
+    <h2>Signaler une indisponibilité</h2>
+    <p class="note">L'emploi du temps est réajusté automatiquement : les séances concernées sont déplacées.</p>
+    <form method="post" action="{{ action }}" class="formulaire">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if choisir %}
+      <label>Enseignant <select name="enseignant" required>{% for e in enseignants %}<option>{{ e }}</option>{% endfor %}</select></label>
+      {% endif %}
+      <label>Jour <select name="jour">{% for j in jours %}<option>{{ j }}</option>{% endfor %}</select></label>
+      <label>Début <input type="time" name="debut" value="09:00" required></label>
+      <label>Fin <input type="time" name="fin" value="12:15" required></label>
+      <button class="btn" type="submit">Enregistrer et réajuster</button>
+    </form>
+  </section>
+  <section class="carte">
+    <h2>Indisponibilités enregistrées</h2>
+    <table class="tableau">
+      <thead><tr><th>Enseignant</th><th>Jour</th><th>Horaire</th></tr></thead>
+      <tbody>
+      {% for d in dispos %}<tr><td>{{ d.enseignant }}</td><td>{{ d.jour }}</td><td>{{ d.heure_debut }}–{{ d.heure_fin }}</td></tr>
+      {% else %}<tr><td colspan="3">Aucune.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

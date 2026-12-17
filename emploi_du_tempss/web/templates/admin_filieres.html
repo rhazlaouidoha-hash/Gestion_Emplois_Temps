@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block titre %}Filières & groupes — Admin{% endblock %}
+{% block contenu %}
+<h1>Filières et groupes</h1>
+
+<div class="colonnes">
+  <section class="carte">
+    <h2>Ajouter une filière</h2>
+    <form method="post" action="{{ url_for('main.admin_ajouter_filiere') }}" class="formulaire">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Nom <input name="nom" maxlength="60" required placeholder="Informatique"></label>
+      <label>Description <input name="description" maxlength="200"></label>
+      <button class="btn" type="submit">Ajouter la filière</button>
+    </form>
+  </section>
+
+  <section class="carte">
+    <h2>Ajouter un groupe</h2>
+    <form method="post" action="{{ url_for('main.admin_ajouter_groupe') }}" class="formulaire">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Filière
+        <select name="filiere" required>{% for f in filieres %}<option>{{ f.nom }}</option>{% endfor %}</select>
+      </label>
+      <label>Nom du groupe <input name="nom" maxlength="60" required placeholder="G1"></label>
+      <label>Niveau <input name="niveau" maxlength="30" required placeholder="L3"></label>
+      <label>Nombre d'étudiants <input name="nombre_etudiants" type="number" min="1" max="1000" required></label>
+      <button class="btn" type="submit" {{ 'disabled' if not filieres }}>Ajouter le groupe</button>
+      {% if not filieres %}<p class="note">Créez d'abord une filière.</p>{% endif %}
+    </form>
+  </section>
+</div>
+
+{% for f in filieres %}
+<section class="carte">
+  <div class="entete-carte">
+    <h2>{{ f.nom }} <small>{{ f.description }}</small></h2>
+    <form method="post" action="{{ url_for('main.admin_supprimer_filiere', id_filiere=f.id) }}"
+          onsubmit="return confirm('Supprimer cette filière ? Ses groupes et toutes leurs séances seront supprimés.');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-danger" type="submit">Supprimer la filière</button>
+    </form>
+  </div>
+  <table class="tableau">
+    <thead><tr><th>Groupe</th><th>Niveau</th><th>Étudiants</th><th></th></tr></thead>
+    <tbody>
+    {% for x in f.groupes %}
+      <tr>
+        <td>{{ x.nom }}</td><td>{{ x.niveau }}</td>
+        <td>
+          <form method="post" action="{{ url_for('main.admin_modifier_groupe', id_groupe=x.id) }}" class="en-ligne">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="number" name="nombre_etudiants" min="1" max="1000" value="{{ x.nombre_etudiants }}" class="petit" required>
+            <button class="btn btn-clair" type="submit">Modifier</button>
+          </form>
+        </td>
+        <td>
+          <form method="post" action="{{ url_for('main.admin_supprimer_groupe', id_groupe=x.id) }}"
+                onsubmit="return confirm('Supprimer ce groupe et ses séances ?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-danger" type="submit">Supprimer</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}<tr><td colspan="4">Aucun groupe dans cette filière.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% else %}
+<section class="carte"><p>Aucune filière pour le moment.</p></section>
+{% endfor %}
+{% endblock %}

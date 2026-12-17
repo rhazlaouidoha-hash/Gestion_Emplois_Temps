@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titre %}Réserver une salle{% endblock %}
+{% block contenu %}
+<h1>Réserver une salle</h1>
+<div class="colonnes">
+  <section class="carte">
+    <h2>Demande ponctuelle <small>(ex. séance de rattrapage)</small></h2>
+    <form method="post" class="formulaire">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Salle <select name="salle" required>{% for s in salles %}<option>{{ s }}</option>{% endfor %}</select></label>
+      <label>Jour <select name="jour">{% for j in jours %}<option {{ 'selected' if j == 'Samedi' }}>{{ j }}</option>{% endfor %}</select></label>
+      <label>Date <input type="date" name="date"></label>
+      <label>Début <input type="time" name="debut" value="09:00" required></label>
+      <label>Fin <input type="time" name="fin" value="10:30" required></label>
+      <label>Motif <input name="motif" maxlength="120" placeholder="Rattrapage…"></label>
+      <button class="btn" type="submit">Envoyer la demande</button>
+    </form>
+  </section>
+  <section class="carte">
+    <h2>Mes demandes</h2>
+    <div class="defile">
+    <table class="tableau">
+      <thead><tr><th>Salle</th><th>Date</th><th>Horaire</th><th>Motif</th><th>Statut</th></tr></thead>
+      <tbody>
+      {% for r in reservations %}
+        <tr><td>{{ r.salle }}</td><td>{{ r.date or r.jour }}</td><td>{{ r.heure_debut }}–{{ r.heure_fin }}</td><td>{{ r.motif or '—' }}</td>
+          <td><span class="badge badge-{{ {'En attente': 'attente', 'Acceptée': 'ok', 'Refusée': 'non'}[r.statut] }}">{{ r.statut }}</span></td></tr>
+      {% else %}<tr><td colspan="5">Aucune demande.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

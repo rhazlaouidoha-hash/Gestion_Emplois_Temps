@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titre %}Matières — Admin{% endblock %}
+{% block contenu %}
+<h1>Matières</h1>
+<div class="colonnes">
+  <section class="carte">
+    <h2>Ajouter une matière</h2>
+    <form method="post" action="{{ url_for('main.admin_ajouter_matiere') }}" class="formulaire">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Nom <input name="nom" maxlength="60" required placeholder="Python"></label>
+      <label>Volume horaire (heures) <input name="volume_horaire" type="number" min="1" max="500" required></label>
+      <label>Type de séance
+        <select name="type_seance">{% for t in types %}<option {{ 'selected' if t == 'Cours' }}>{{ t }}</option>{% endfor %}</select>
+      </label>
+      <label>Équipements requis <small>(séparés par des virgules)</small> <input name="equipements" placeholder="Projecteur, PC"></label>
+      <button class="btn" type="submit">Ajouter la matière</button>
+    </form>
+  </section>
+  <section class="carte">
+    <h2>Matières existantes ({{ matieres | length }})</h2>
+    <div class="defile">
+    <table class="tableau">
+      <thead><tr><th>Nom</th><th>Type</th><th>Volume</th><th>Équipements</th><th></th></tr></thead>
+      <tbody>
+      {% for m in matieres %}
+        <tr>
+          <td>{{ m.nom }}</td><td>{{ m.type_seance }}</td><td>{{ m.volume_horaire }} h</td><td>{{ m.equipements_requis or '—' }}</td>
+          <td>
+            <form method="post" action="{{ url_for('main.admin_supprimer_matiere', id_matiere=m.id) }}"
+                  onsubmit="return confirm('Supprimer cette matière ? Ses séances seront aussi supprimées.');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-danger" type="submit">Supprimer</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}<tr><td colspan="5">Aucune matière.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

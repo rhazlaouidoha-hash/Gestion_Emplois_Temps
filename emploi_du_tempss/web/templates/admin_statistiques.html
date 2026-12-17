@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block titre %}Statistiques — Admin{% endblock %}
+{% block tete %}<meta http-equiv="refresh" content="30">{% endblock %}
+{% block contenu %}
+<h1>Occupation des salles</h1>
+<p class="note">Cette page se met à jour toutes les 30 secondes.</p>
+<div class="colonnes">
+  <section class="carte">
+    <h2>Taux d'occupation (semaine)</h2>
+    {% for numero, taux in stats.taux_occupation.items() %}
+      <div class="barre-ligne">
+        <span class="etiquette">{{ numero }}</span>
+        <div class="barre-fond"><div class="barre-valeur" style="width: {{ taux }}%"></div></div>
+        <span class="valeur">{{ taux }} %</span>
+      </div>
+    {% else %}<p>Aucune salle.</p>{% endfor %}
+  </section>
+  <section class="carte">
+    <h2>Créneaux surchargés <small>(≥ 80 % des salles occupées)</small></h2>
+    {% if stats.creneaux_surcharges %}
+    <table class="tableau">
+      <thead><tr><th>Jour</th><th>Créneau</th><th>Salles occupées</th></tr></thead>
+      <tbody>{% for jour, debut, fin, taux in stats.creneaux_surcharges %}
+        <tr><td>{{ jour }}</td><td>{{ debut }}–{{ fin }}</td><td>{{ taux }} %</td></tr>{% endfor %}</tbody>
+    </table>
+    {% else %}<p>Aucun créneau surchargé.</p>{% endif %}
+  </section>
+</div>
+<section class="carte">
+  <h2>En ce moment <small>({{ maintenant }})</small></h2>
+  <table class="tableau">
+    <thead><tr><th>Salle</th><th>État</th><th>Séance en cours</th></tr></thead>
+    <tbody>
+    {% for salle, seance in direct %}
+      <tr>
+        <td>{{ salle.numero }}</td>
+        <td>{% if seance %}<span class="badge badge-non">Occupée</span>{% else %}<span class="badge badge-ok">Libre</span>{% endif %}</td>
+        <td>{% if seance %}{{ seance.matiere }} — {{ seance.groupe }} ({{ seance.enseignant }}){% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

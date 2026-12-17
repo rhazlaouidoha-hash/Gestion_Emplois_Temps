@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titre %}Réservations — Admin{% endblock %}
+{% block contenu %}
+<h1>Demandes de réservation</h1>
+<section class="carte">
+<div class="defile">
+<table class="tableau">
+  <thead><tr><th>N°</th><th>Enseignant</th><th>Salle</th><th>Date</th><th>Jour</th><th>Horaire</th><th>Motif</th><th>Statut</th><th></th></tr></thead>
+  <tbody>
+  {% for r in reservations %}
+    <tr>
+      <td>{{ r.id }}</td><td>{{ r.enseignant }}</td><td>{{ r.salle }}</td><td>{{ r.date or '—' }}</td>
+      <td>{{ r.jour }}</td><td>{{ r.heure_debut }}–{{ r.heure_fin }}</td><td>{{ r.motif or '—' }}</td>
+      <td><span class="badge badge-{{ {'En attente': 'attente', 'Acceptée': 'ok', 'Refusée': 'non'}[r.statut] }}">{{ r.statut }}</span></td>
+      <td class="actions">
+        {% if r.statut == 'En attente' %}
+          {% for action, texte, classe in [('accepter', 'Accepter', 'btn'), ('refuser', 'Refuser', 'btn btn-danger')] %}
+          <form method="post" action="{{ url_for('main.admin_decider', id_reservation=r.id, action=action) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="{{ classe }}" type="submit">{{ texte }}</button>
+          </form>
+          {% endfor %}
+        {% endif %}
+      </td>
+    </tr>
+  {% else %}<tr><td colspan="9">Aucune demande.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+</section>
+{% endblock %}

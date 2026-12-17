@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block titre %}Salles & séances — Admin{% endblock %}
+{% block contenu %}
+<h1>Salles et séances</h1>
+<div class="colonnes">
+  <section class="carte">
+    <h2>Ajouter une salle</h2>
+    <form method="post" action="{{ url_for('main.admin_ajouter_salle') }}" class="formulaire">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Numéro <input name="numero" required></label>
+      <label>Capacité <input name="capacite" type="number" min="1" required></label>
+      <label>Type
+        <select name="type_salle"><option>Amphi</option><option>TD</option><option selected>TP</option></select>
+      </label>
+      <label>Équipements (séparés par des virgules) <input name="equipements" placeholder="Projecteur, PC"></label>
+      <button class="btn" type="submit">Ajouter la salle</button>
+    </form>
+  </section>
+
+  <section class="carte">
+    <h2>Ajouter une séance à planifier</h2>
+    <form method="post" action="{{ url_for('main.admin_ajouter_seance') }}" class="formulaire">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Matière <select name="matiere" required>{% for m in matieres %}<option>{{ m }}</option>{% endfor %}</select></label>
+      <label>Enseignant <select name="enseignant" required>{% for e in enseignants %}<option>{{ e }}</option>{% endfor %}</select></label>
+      <label>Groupe <select name="groupe" required>{% for x in groupes %}<option>{{ x }}</option>{% endfor %}</select></label>
+      <button class="btn" type="submit">Ajouter la séance</button>
+      <p class="note">Ensuite, cliquez sur « Générer l'emploi du temps » pour la placer.</p>
+    </form>
+  </section>
+</div>
+
+<section class="carte">
+  <h2>Salles</h2>
+  <div class="defile">
+  <table class="tableau">
+    <thead><tr><th>Numéro</th><th>Capacité</th><th>Type</th><th>Équipements</th><th></th></tr></thead>
+    <tbody>
+    {% for s in salles %}
+      <tr>
+        <td>{{ s.numero }}</td><td>{{ s.capacite }}</td><td>{{ s.type_salle }}</td>
+        <td>{{ s.equipements | map(attribute='nom') | join(', ') or '—' }}</td>
+        <td>
+          <form method="post" action="{{ url_for('main.admin_supprimer_salle') }}"
+                onsubmit="return confirm('Supprimer cette salle ? Ses séances deviendront non placées.');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="numero" value="{{ s.numero }}">
+            <button class="btn btn-danger" type="submit">Supprimer</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}<tr><td colspan="5">Aucune salle.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

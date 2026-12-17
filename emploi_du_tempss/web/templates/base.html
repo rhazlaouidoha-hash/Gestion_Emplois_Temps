@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titre %}Emplois du temps{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block tete %}{% endblock %}
+</head>
+<body>
+{% if user %}
+<header class="barre">
+  <div class="marque">TimeTable</div>
+  <nav class="menu">
+    {% for titre_lien, cible in menu %}
+      <a href="{{ url_for(cible) }}" class="{{ 'actif' if request.endpoint == cible }}">{{ titre_lien }}</a>
+    {% endfor %}
+  </nav>
+  <form method="post" action="{{ url_for('main.logout') }}" class="session">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <span>{{ user.prenom }} {{ user.nom }} <em>· {{ user.role }}</em></span>
+    <button class="btn btn-clair" type="submit">Déconnexion</button>
+  </form>
+</header>
+{% endif %}
+<main class="contenu {% block classe %}{% endblock %}">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for categorie, message in messages %}
+      <div class="alerte alerte-{{ categorie }}" role="alert">{{ message }}</div>
+    {% endfor %}
+  {% endwith %}
+  {% block contenu %}{% endblock %}
+</main>
+{% if user %}{% include "_chat.html" %}{% endif %}
+</body>
+</html>

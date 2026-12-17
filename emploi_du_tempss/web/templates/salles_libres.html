@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titre %}Salles libres{% endblock %}
+{% block contenu %}
+<h1>Rechercher une salle ou un créneau libre</h1>
+<section class="carte">
+  <form method="get" class="formulaire formulaire-large">
+    <label>Jour <select name="jour">{% for j in jours %}<option {{ 'selected' if j == form.jour }}>{{ j }}</option>{% endfor %}</select></label>
+    <label>Début <input type="time" name="debut" value="{{ form.debut }}"></label>
+    <label>Fin <input type="time" name="fin" value="{{ form.fin }}"></label>
+    <label>Capacité minimale <input type="number" name="capacite" min="0" value="{{ form.capacite }}"></label>
+    <label>Équipements (virgules) <input name="equipements" list="equipements" value="{{ form.equipements }}" placeholder="Projecteur, PC"></label>
+    <datalist id="equipements">{% for n in noms_equipements %}<option value="{{ n }}">{% endfor %}</datalist>
+    <div class="boutons">
+      <button class="btn" type="submit" name="mode" value="salle">Chercher une salle libre</button>
+      <button class="btn btn-clair" type="submit" name="mode" value="creneaux">Tous les créneaux libres de la semaine</button>
+    </div>
+  </form>
+</section>
+{% if resultats is not none %}
+<section class="carte">
+  <h2>{{ resultats | length }} résultat(s)</h2>
+  {% if resultats %}
+  <div class="defile">
+  <table class="tableau">
+    <thead><tr><th>Jour</th><th>Créneau</th><th>Salle</th><th>Capacité</th><th>Type</th><th>Équipements</th></tr></thead>
+    <tbody>
+    {% for r in resultats %}
+      <tr><td>{{ r.jour }}</td><td>{{ r.creneau }}</td><td>{{ r.salle.numero }}</td><td>{{ r.salle.capacite }}</td>
+          <td>{{ r.salle.type_salle }}</td><td>{{ r.salle.equipements | map(attribute='nom') | join(', ') or '—' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p>Aucune salle libre ne correspond à ces critères.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

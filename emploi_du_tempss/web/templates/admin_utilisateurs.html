@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block titre %}Utilisateurs — Admin{% endblock %}
+{% block contenu %}
+<h1>Utilisateurs</h1>
+
+<section class="carte">
+  <h2>Créer un compte</h2>
+  <form method="post" action="{{ url_for('main.admin_ajouter_utilisateur') }}" class="formulaire formulaire-large">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Rôle
+      <select name="role">{% for r in roles %}<option {{ 'selected' if r == 'Etudiant' }}>{{ r }}</option>{% endfor %}</select>
+    </label>
+    <label>Nom <input name="nom" maxlength="60" required></label>
+    <label>Prénom <input name="prenom" maxlength="60" required></label>
+    <label>Identifiant <input name="identifiant" maxlength="30" autocomplete="off" required placeholder="ex. sara.alami"></label>
+    <label>Mot de passe <input name="mot_de_passe" type="password" minlength="{{ min_mdp }}" autocomplete="new-password" required></label>
+    <label>Spécialité <small>(enseignant)</small> <input name="specialite" maxlength="60"></label>
+    <label>Groupe <small>(étudiant)</small>
+      <select name="groupe">
+        <option value="">— aucun —</option>
+        {% for g_ in groupes %}<option>{{ g_.nom }}</option>{% endfor %}
+      </select>
+    </label>
+    <div class="boutons"><button class="btn" type="submit">Créer le compte</button></div>
+  </form>
+  <p class="note">Le mot de passe doit contenir au moins {{ min_mdp }} caractères. La filière d'un étudiant est celle de son groupe.
+    {% if not groupes %}<strong>Aucun groupe n'existe encore :</strong> créez d'abord une filière et un groupe pour ajouter des étudiants.{% endif %}</p>
+</section>
+
+<section class="carte">
+  <h2>Comptes existants ({{ utilisateurs | length }})</h2>
+  <div class="defile">
+  <table class="tableau">
+    <thead><tr><th>Identifiant</th><th>Nom</th><th>Rôle</th><th>Détails</th><th>Nouveau mot de passe</th><th></th></tr></thead>
+    <tbody>
+    {% for u in utilisateurs %}
+      <tr>
+        <td>{{ u.identifiant }}</td>
+        <td>{{ u.prenom }} {{ u.nom }}</td>
+        <td>{{ u.role }}</td>
+        <td>
+          {% if u.role == 'Enseignant' %}{{ u.specialite or '—' }}
+          {% elif u.role == 'Etudiant' %}{{ u.groupe_nom or '—' }} · {{ u.filiere_nom or '—' }}
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          <form method="post" action="{{ url_for('main.admin_changer_mot_de_passe', id_utilisateur=u.id) }}" class="en-ligne">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="password" name="mot_de_passe" minlength="{{ min_mdp }}" placeholder="nouveau" autocomplete="new-password" required>
+            <button class="btn btn-clair" type="submit">OK</button>
+          </form>
+        </td>
+        <td>
+          {% if u.identifiant != user.identifiant %}
+          <form method="post" action="{{ url_for('main.admin_supprimer_utilisateur', id_utilisateur=u.id) }}"
+                onsubmit="return confirm('Supprimer ce compte ? Pour un enseignant, ses séances seront aussi supprimées.');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-danger" type="submit">Supprimer</button>
+          </form>
+          {% else %}<small>(vous)</small>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

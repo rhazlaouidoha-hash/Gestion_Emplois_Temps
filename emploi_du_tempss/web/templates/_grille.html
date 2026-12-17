@@ -1,0 +1,31 @@
+{% macro grille(donnees) %}
+<div class="defile">
+<table class="grille">
+  <thead>
+    <tr><th class="coin">Horaire</th>{% for jour in donnees.jours %}<th>{{ jour }}</th>{% endfor %}</tr>
+  </thead>
+  <tbody>
+  {% for ligne in donnees.lignes %}
+    <tr>
+      <th class="heure">{{ ligne.debut }}<br><small>{{ ligne.fin }}</small></th>
+      {% for case in ligne.cases %}
+        <td>
+          {% for s in case %}
+            <div class="seance">
+              <strong>{{ s.matiere }}</strong>
+              {% if s.enseignant %}<span><em>Enseignant :</em> {{ s.enseignant }}</span>{% endif %}
+              {% if s.groupe %}<span><em>Groupe :</em> {{ s.groupe }}</span>{% endif %}
+              <span><em>Salle :</em> {{ s.salle }}</span>
+            </div>
+          {% endfor %}
+        </td>
+      {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if donnees.autres %}
+  <p class="note">Séances à d'autres horaires : {{ donnees.autres | join(' · ') }}</p>
+{% endif %}
+{% endmacro %}

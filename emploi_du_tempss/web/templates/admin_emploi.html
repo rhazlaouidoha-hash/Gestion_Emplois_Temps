@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_grille.html" import grille as afficher_grille %}
+{% block titre %}Emploi du temps — Admin{% endblock %}
+{% block contenu %}
+<div class="entete-page">
+  <div>
+    <h1>Emploi du temps</h1>
+    <p class="note">Génération automatique, filtres par filière et par groupe, export.</p>
+  </div>
+</div>
+<div class="outils carte-outils">
+  <form method="post" action="{{ url_for('main.admin_generer') }}"
+        onsubmit="return confirm('Remplacer l\'emploi du temps actuel par une nouvelle génération ?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn" type="submit">Générer l'emploi du temps</button>
+  </form>
+  <form method="get" class="en-ligne">
+    <label>Filière
+      <select name="filiere" onchange="this.form.submit()">
+        <option value="">Toutes les filières</option>
+        {% for f_nom in filieres %}<option value="{{ f_nom }}" {{ 'selected' if f_nom == filiere }}>{{ f_nom }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Groupe
+      <select name="groupe" onchange="this.form.submit()">
+        <option value="">Tous les groupes</option>
+        {% for g_nom in groupes %}<option value="{{ g_nom }}" {{ 'selected' if g_nom == groupe }}>{{ g_nom }}</option>{% endfor %}
+      </select>
+    </label>
+    <noscript><button class="btn btn-clair" type="submit">Filtrer</button></noscript>
+  </form>
+  <span class="export">Exporter :
+    {% for f in ['pdf', 'xlsx', 'csv'] %}
+      <a class="btn btn-clair" href="{{ url_for('main.admin_export', format=f, groupe=groupe, filiere=filiere) }}">{{ f | upper }}</a>
+    {% endfor %}
+  </span>
+</div>
+{% if non_placees %}
+  <div class="alerte alerte-info">{{ non_placees | length }} séance(s) non placée(s) :
+    {% for s in non_placees %}{{ s.matiere }} ({{ s.groupe }}){{ ', ' if not loop.last }}{% endfor %}
+  </div>
+{% endif %}
+{{ afficher_grille(grille) }}
+{% endblock %}

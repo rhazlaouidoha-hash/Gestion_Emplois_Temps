@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% from "_grille.html" import grille as afficher_grille %}
+{% block titre %}Mon emploi du temps{% endblock %}
+{% block contenu %}
+<h1>Mon emploi du temps</h1>
+{{ afficher_grille(grille) }}
+{% endblock %}

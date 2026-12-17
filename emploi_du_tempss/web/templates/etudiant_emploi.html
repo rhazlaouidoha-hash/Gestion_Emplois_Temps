@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_grille.html" import grille as afficher_grille %}
+{% block titre %}Emploi du temps{% endblock %}
+{% block tete %}<meta http-equiv="refresh" content="30">{% endblock %}
+{% block contenu %}
+<h1>Emploi du temps</h1>
+<div class="outils">
+  <a class="btn {{ '' if choix == 'groupe' else 'btn-clair' }}" href="{{ url_for('main.etudiant_emploi', choix='groupe') }}">Mon groupe ({{ user.groupe or '—' }})</a>
+  <a class="btn {{ '' if choix == 'filiere' else 'btn-clair' }}" href="{{ url_for('main.etudiant_emploi', choix='filiere') }}">Ma filière ({{ user.filiere or '—' }})</a>
+  <span class="note">Mise à jour automatique toutes les 30 secondes.</span>
+</div>
+{{ afficher_grille(grille) }}
+{% endblock %}
