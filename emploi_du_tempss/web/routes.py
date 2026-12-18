@@ -385,7 +385,129 @@ def admin_ajouter_utilisateur():
     else:
         flash("Cet identifiant existe déjà.", "error")
     return _retour("main.admin_utilisateurs")
+COLONNES_IMPORT = ["role", "nom", "prenom", "identifiant", "mot_de_passe", "groupe", "specialite"]
+MAX_LIGNES_IMPORT = 500
 
+
+def _cellule(valeur):
+    """Valeur d'une cellule Excel -> texte (un mot de passe numérique n'a pas de « .0 »)."""
+    if valeur is None:
+        return ""
+    if isinstance(valeur, float) and valeur.is_integer():
+        valeur = int(valeur)
+    return str(valeur).strip()
+
+
+def _role_canonique(texte):
+    cle = texte.lower().replace("é", "e").replace("è", "e")
+    for r in ROLES:
+        if r.lower() == cle:
+            return r
+    return None
+
+
+def _creer_compte(role, nom, prenom, identifiant, mot_de_passe, groupe, specialite, filieres):
+    """Mêmes contrôles que le formulaire. Retourne None si le compte est créé, sinon le motif du refus."""
+    if not nom or not prenom:
+        return "nom ou prénom manquant"
+    if not IDENTIFIANT_VALIDE.match(identifiant):
+        return "identifiant invalide"
+    if len(mot_de_passe) < LONGUEUR_MIN_MDP:
+        return f"mot de passe trop court (minimum {LONGUEUR_MIN_MDP})"
+    if role not in ROLES:
+        return "rôle invalide"
+    if role == "Etudiant" and groupe not in filieres:
+        return "groupe inconnu"
+    hache = Utilisateur.hasher(mot_de_passe)
+    if role == "Administrateur":
+        nouveau = Administrateur(None, nom, prenom, identifiant, hache)
+    elif role == "Enseignant":
+        nouveau = Enseignant(None, nom, prenom, identifiant, hache, specialite or None)
+    else:
+        nouveau = Etudiant(None, nom, prenom, identifiant, hache, groupe, filieres[groupe])
+    if not ajoutdb(db()).ajouter_utilisateur(nouveau):
+        return "identifiant déjà utilisé"
+    return None
+
+
+@bp.route("/admin/utilisateurs/importer", methods=["POST"])
+@role_requis("Administrateur")
+def admin_importer_utilisateurs():
+    fichier = request.files.get("fichier")
+    if not fichier or not fichier.filename.lower().endswith(".xlsx"):
+        flash("Choisissez un fichier Excel (.xlsx).", "error")
+        return _retour("main.admin_utilisateurs")
+    try:
+        from openpyxl import load_workbook
+    except ImportError:
+        flash("Import impossible : installez openpyxl (pip install openpyxl).", "error")
+        return _retour("main.admin_utilisateurs")
+    try:
+        classeur = load_workbook(io.BytesIO(fichier.read()), read_only=True, data_only=True)
+        lignes = list(classeur.active.iter_rows(values_only=True))
+    except Exception:
+        flash("Fichier illisible : utilisez le modèle .xlsx.", "error")
+        return _retour("main.admin_utilisateurs")
+    if len(lignes) < 2:
+        flash("Le fichier ne contient aucune ligne de données.", "error")
+        return _retour("main.admin_utilisateurs")
+
+    entetes = [_cellule(c).lower().replace("é", "e").replace(" ", "_") for c in lignes[0]]
+    manquantes = [c for c in COLONNES_IMPORT[:5] if c not in entetes]
+    if manquantes:
+        flash("Colonnes manquantes : " + ", ".join(manquantes) + ".", "error")
+        return _retour("main.admin_utilisateurs")
+    donnees = lignes[1:]
+    if len(donnees) > MAX_LIGNES_IMPORT:
+        flash(f"Maximum {MAX_LIGNES_IMPORT} lignes par fichier.", "error")
+        return _retour("main.admin_utilisateurs")
+
+    filieres = {x["nom"]: x["filiere_nom"] for x in lecture().get_groupes()}
+    crees, refus = 0, []
+    for numero, brut in enumerate(donnees, start=2):
+        ligne = {nom: _cellule(brut[i]) if i < len(brut) else "" for i, nom in enumerate(entetes)}
+        if not any(ligne.values()):
+            continue
+        motif = _creer_compte(
+            _role_canonique(ligne.get("role", "")), ligne.get("nom", "")[:60],
+            ligne.get("prenom", "")[:60], ligne.get("identifiant", ""),
+            ligne.get("mot_de_passe", ""), ligne.get("groupe", ""),
+            ligne.get("specialite", "")[:60], filieres)
+        if motif:
+            refus.append((numero, ligne.get("identifiant", "") or "vide", motif))
+        else:
+            crees += 1
+
+    if crees:
+        flash(f"{crees} compte(s) créé(s).", "success")
+    if refus:
+        details = " ; ".join(f"ligne {n} ({i}) : {m}" for n, i, m in refus[:10])
+        suite = " …" if len(refus) > 10 else ""
+        flash(f"{len(refus)} ligne(s) refusée(s) — {details}{suite}", "error")
+    if not crees and not refus:
+        flash("Aucune ligne à importer.", "error")
+    return _retour("main.admin_utilisateurs")
+
+
+@bp.route("/admin/utilisateurs/modele")
+@role_requis("Administrateur")
+def admin_modele_utilisateurs():
+    try:
+        from openpyxl import Workbook
+    except ImportError:
+        flash("Modèle indisponible : installez openpyxl (pip install openpyxl).", "error")
+        return _retour("main.admin_utilisateurs")
+    classeur = Workbook()
+    feuille = classeur.active
+    feuille.title = "Utilisateurs"
+    feuille.append(COLONNES_IMPORT)
+    feuille.append(["Etudiant", "Tazi", "Aya", "aya.tazi", "aya.tazi.12345", "G1", ""])
+    feuille.append(["Enseignant", "Bennani", "Sara", "sara.bennani", "sara.bennani.12345", "", "Python"])
+    flux = io.BytesIO()
+    classeur.save(flux)
+    flux.seek(0)
+    return send_file(flux, as_attachment=True, download_name="modele_utilisateurs.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 @bp.route("/admin/utilisateurs/<int:id_utilisateur>/supprimer", methods=["POST"])
 @role_requis("Administrateur")

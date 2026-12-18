@@ -317,7 +317,29 @@ class TestGestionDepuisLeSite(unittest.TestCase):
     def test_pages_s_affichent(self):
         for url in ("/admin/utilisateurs", "/admin/filieres", "/admin/matieres", "/admin/donnees"):
             self.assertEqual(self.c.get(url).status_code, 200, url)
-
+    def test_import_excel(self):
+        try:
+            from openpyxl import Workbook
+        except ImportError:
+            self.skipTest("openpyxl n'est pas installé")
+        import io
+        self.post("/admin/filieres/ajouter", {"nom": "Info"})
+        self.post("/admin/groupes/ajouter", {"nom": "G1", "niveau": "L3", "nombre_etudiants": "25", "filiere": "Info"})
+        classeur = Workbook()
+        feuille = classeur.active
+        feuille.append(["role", "nom", "prenom", "identifiant", "mot_de_passe", "groupe", "specialite"])
+        feuille.append(["Etudiant", "Tazi", "Aya", "aya.tazi", "aya.tazi.12345", "G1", None])
+        feuille.append(["Enseignant", "Bennani", "Sara", "sara.bennani", "sara.bennani.12345", None, "Python"])
+        feuille.append(["Etudiant", "Lahlou", "Rayane", "ab", "123", "G9", None])   # refusée
+        flux = io.BytesIO()
+        classeur.save(flux)
+        flux.seek(0)
+        html = self.post("/admin/utilisateurs/importer", {"fichier": (flux, "comptes.xlsx")})
+        self.assertIn("2 compte(s) créé(s)", html)
+        self.assertIn("1 ligne(s) refusée(s)", html)
+        client = self.app.test_client()
+        self.assertIn("Mon emploi du temps", self.post(
+            "/login", {"identifiant": "sara.bennani", "mot_de_passe": "sara.bennani.12345"}, client))
 
 if __name__ == "__main__":
     unittest.main()

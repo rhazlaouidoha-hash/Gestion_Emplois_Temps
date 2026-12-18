@@ -26,7 +26,19 @@
   <p class="note">Le mot de passe doit contenir au moins {{ min_mdp }} caractères. La filière d'un étudiant est celle de son groupe.
     {% if not groupes %}<strong>Aucun groupe n'existe encore :</strong> créez d'abord une filière et un groupe pour ajouter des étudiants.{% endif %}</p>
 </section>
-
+<section class="carte">
+  <h2>Importer des comptes depuis Excel</h2>
+  <p class="note">Une ligne par personne. Colonnes : role, nom, prenom, identifiant, mot_de_passe, groupe (étudiants), specialite (enseignants).
+    Les groupes doivent déjà exister. Supprimez le fichier après l'import : il contient des mots de passe en clair.</p>
+  <form method="post" action="{{ url_for('main.admin_importer_utilisateurs') }}" enctype="multipart/form-data" class="formulaire formulaire-large">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Fichier Excel (.xlsx) <input type="file" name="fichier" accept=".xlsx" required></label>
+    <div class="boutons">
+      <button class="btn" type="submit">Importer</button>
+      <a class="btn btn-clair" href="{{ url_for('main.admin_modele_utilisateurs') }}">Télécharger le modèle</a>
+    </div>
+  </form>
+</section>
 <section class="carte">
   <h2>Comptes existants ({{ utilisateurs | length }})</h2>
   <div class="defile">
